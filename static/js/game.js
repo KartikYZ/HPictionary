@@ -329,32 +329,41 @@ function draw(e) {
 // End Drawing Handler
 
 function doFloodFill(e) {
-    if (isFloodFill) {
-        var StartX = e.offsetX;
-        var StartY = e.offsetY;
+    if (isFloodFill && isDrawer) {
+        var StartX = Math.floor(e.offsetX);
+        var StartY = Math.floor(e.offsetY);
+        if (StartX < 0 || StartX >= CANVAS_WIDTH || StartY < 0 || StartY >= CANVAS_HEIGHT) return;
 
         var startPixelColor = ctx.getImageData(StartX, StartY, 1, 1).data; // returns array [r, g, b, a]
         var fillColor = hexToRGBList(curColor.value); // returns color in [R, G, B]
+        if (
+            startPixelColor[0] === fillColor[0] &&
+            startPixelColor[1] === fillColor[1] &&
+            startPixelColor[2] === fillColor[2] &&
+            startPixelColor[3] === 255
+        ) {
+            return;
+        }
         var imageArray = ctx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT).data; // gets 1-D array of canvas
 
         var pixelStack = [[StartX, StartY]];  // pushing pixel data of starting pixel onto stack
         
-        //console.log(StartX, StartY, startPixelColor, fillColor, pixelStack);
-        //*
         while (pixelStack.length > 0) {
-            console.log(pixelStack.length);
             let newPixel = pixelStack.pop();
             let x = newPixel[0];
             let y = newPixel[1];
 
-            newPixelIdx = (CANVAS_WIDTH * y + x) * 4;
-            while (y > 0 && matchStartColor(startPixelColor, newPixelIdx)) {
+            let newPixelIdx = (CANVAS_WIDTH * y + x) * 4;
+            if (!matchStartColor(startPixelColor, newPixelIdx)) continue;
+            while (y >= 0 && matchStartColor(startPixelColor, newPixelIdx)) {
                 newPixelIdx -= CANVAS_WIDTH * 4;
                 y--;
             }
+            newPixelIdx += CANVAS_WIDTH * 4;
+            y++;
 
-            stackedLeft = false;
-            stackedRight = false;
+            let stackedLeft = false;
+            let stackedRight = false;
 
             while (y < CANVAS_HEIGHT && matchStartColor(startPixelColor, newPixelIdx)) {
                 // 'flood filling' a pixel
@@ -403,7 +412,13 @@ function doFloodFill(e) {
             var r = imageArray[newPixelIdx + 0];
             var g = imageArray[newPixelIdx + 1];
             var b = imageArray[newPixelIdx + 2];
-            return (startPixelColor[0] == r && startPixelColor[1] == g && startPixelColor[2] == b);
+            var a = imageArray[newPixelIdx + 3];
+            return (
+                startPixelColor[0] == r &&
+                startPixelColor[1] == g &&
+                startPixelColor[2] == b &&
+                startPixelColor[3] == a
+            );
         }
 
         function colorPixel(fillColor, newPixelIdx) {
@@ -412,11 +427,10 @@ function doFloodFill(e) {
             imageArray[newPixelIdx + 2] = fillColor[2];
             imageArray[newPixelIdx + 3] = 255;
         }
-        //*/
         function hexToRGBList(hex) {
-            rgbList = [];
-            for (i = 1; i < 6; i += 2) {
-                channel = hex.substr(i, 2);
+            let rgbList = [];
+            for (let i = 1; i < 6; i += 2) {
+                let channel = hex.substr(i, 2);
                 rgbList.push(parseInt(channel, 16));
             }
             return rgbList
